@@ -21,6 +21,101 @@
 
 ---
 
+## Find the SOLID Violations (Mentorship Assignment)
+
+### 1. Repository Discovery
+
+The repository was selected through a search for small public JavaScript applications on GitHub. The search focused on projects with a simple structure and real application functionality.
+
+After reviewing several repositories, TaskMaster was selected because of its small codebase and task management functionality.
+
+The developer's GitHub profile was reviewed to verify that the developer is based in Shimla, India.
+
+- Original repository: https://github.com/Rajatsharma0087/todo-app
+- Developer profile: https://github.com/Rajatsharma0087
+- Refactored repository: https://github.com/Shaimaa-Hammad/todo-app
+- Branch: `solid-refactoring`
+
+### 2. Identifying SOLID Violations
+
+The original `script.js` file was examined by tracing task operations, state management, data persistence, and UI rendering.
+
+The code review revealed issues related to the separation of responsibilities and dependency on a concrete storage implementation.
+
+Two SOLID principles were identified for improvement:
+
+- Single Responsibility Principle (SRP)
+- Dependency Inversion Principle (DIP)
+
+### 3. Single Responsibility Principle (SRP)
+
+#### Original Problem
+
+The original `script.js` combined several responsibilities:
+
+- Task state management.
+- Task creation, editing, and deletion.
+- Task filtering and statistics calculations.
+- Data persistence using localStorage.
+- DOM manipulation and UI rendering.
+
+For example, the task submission handler directly created a task, modified the tasks array, saved the data, and updated the user interface.
+
+These responsibilities have different reasons to change.
+
+#### Refactoring
+
+The responsibilities were separated into three files:
+
+- `task-store.js`: Handles task state, operations, filtering, and statistics.
+- `storage.js`: Handles data persistence and serialization.
+- `script.js`: Handles UI interactions, rendering, and dependency wiring.
+
+#### Justification
+
+Separating these responsibilities improves maintainability and reduces coupling between business logic, persistence, and presentation.
+
+Changes to one responsibility can be made without unnecessarily affecting the others.
+
+### 4. Dependency Inversion Principle (DIP)
+
+#### Original Problem
+
+Task management directly depended on the browser's localStorage implementation and its JSON serialization format.
+
+This created a dependency between the task management logic and a specific storage mechanism.
+
+#### Refactoring
+
+The `createTaskStore(repository)` function now receives a storage dependency through dependency injection.
+
+The repository exposes two operations:
+
+- `loadTasks()`
+- `saveTasks(tasks)`
+
+The browser storage adapter implements this contract, while `script.js` connects the adapter to the task store.
+
+Theme persistence also uses the storage adapter.
+
+#### Justification
+
+The task management logic now depends on a storage abstraction rather than directly depending on localStorage.
+
+This allows the storage implementation to change without requiring changes to the task management operations, provided the same contract is maintained.
+
+### 5. Refactoring Scope
+
+The refactoring focuses only on the identified SOLID violations.
+
+It is designed to preserve the existing application behavior, functionality, user interface, storage keys, and data format.
+
+No new features, external dependencies, or unrelated bug fixes were introduced.
+
+The original project attribution and license information are retained.
+
+---
+
 ## 📸 Preview
 
 | Light Mode | Dark Mode |
@@ -83,7 +178,9 @@ todo-app/
 │
 ├── index.html      # Main HTML structure
 ├── style.css       # All styles + dark theme + animations
-├── script.js       # Complete app logic
+├── script.js       # UI interactions, rendering and dependency wiring
+├── task-store.js   # Task state and operations
+├── storage.js      # localStorage persistence and serialization
 └── README.md       # You are here
 ```
 

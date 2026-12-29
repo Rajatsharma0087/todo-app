@@ -23,7 +23,8 @@ const cancelEdit = document.getElementById('cancelEdit');
 const saveEdit = document.getElementById('saveEdit');
 
 // ===== STATE =====
-let tasks = JSON.parse(localStorage.getItem('tasks')) || [];
+const repository = createLocalStorageRepository(localStorage);
+const taskStore = createTaskStore(repository);
 let currentFilter = 'all';
 let editingTaskId = null;
 
@@ -36,7 +37,7 @@ function init() {
 
 // ===== THEME =====
 function loadTheme() {
-    const theme = localStorage.getItem('theme') || 'light';
+    const theme = repository.loadTheme();
     if (theme === 'dark') {
         document.body.classList.add('dark-theme');
         themeToggle.innerHTML = '<i class="fas fa-sun"></i>';
@@ -46,7 +47,7 @@ function loadTheme() {
 themeToggle.addEventListener('click', () => {
     document.body.classList.toggle('dark-theme');
     const isDark = document.body.classList.contains('dark-theme');
-    localStorage.setItem('theme', isDark ? 'dark' : 'light');
+    repository.saveTheme(isDark ? 'dark' : 'light');
     themeToggle.innerHTML = isDark ? '<i class="fas fa-sun"></i>' : '<i class="fas fa-moon"></i>';
 });
 
@@ -58,15 +59,7 @@ taskForm.addEventListener('submit', (e) => {
     
     if (taskText === '') return;
     
-    const task = {
-        id: Date.now(),
-        text: taskText,
-        completed: false,
-        createdAt: new Date().toISOString()
-    };
-    
-    tasks.unshift(task); // Add to beginning
-    saveTasks();
+    taskStore.add(taskText);
     renderTasks();
     updateStats();
     taskInput.value = '';
@@ -79,7 +72,7 @@ taskForm.addEventListener('submit', (e) => {
 function renderTasks() {
     taskList.innerHTML = '';
     
-    const filteredTasks = filterTasks();
+    const filteredTasks = taskStore.filter(currentFilter);
     
     if (filteredTasks.length === 0) {
         emptyState.classList.remove('hidden');
@@ -120,15 +113,11 @@ function createTaskElement(task) {
 
 // ===== TOGGLE TASK =====
 function toggleTask(id) {
-    tasks = tasks.map(task => 
-        task.id === id ? { ...task, completed: !task.completed } : task
-    );
-    
-    saveTasks();
+    taskStore.toggle(id);
     renderTasks();
     updateStats();
     
-    const task = tasks.find(t => t.id === id);
+    const task = taskStore.find(id);
     showToast(task.completed ? 'Task completed! 🎉' : 'Task marked as active');
 }
 
@@ -136,8 +125,7 @@ function toggleTask(id) {
 function deleteTask(id) {
     if (!confirm('Are you sure you want to delete this task?')) return;
     
-    tasks = tasks.filter(task => task.id !== id);
-    saveTasks();
+    taskStore.remove(id);
     renderTasks();
     updateStats();
     
@@ -147,7 +135,7 @@ function deleteTask(id) {
 // ===== EDIT TASK =====
 function openEditModal(id) {
     editingTaskId = id;
-    const task = tasks.find(t => t.id === id);
+    const task = taskStore.find(id);
     editInput.value = task.text;
     editModal.classList.add('active');
     editInput.focus();
@@ -167,11 +155,7 @@ saveEdit.addEventListener('click', () => {
         return;
     }
     
-    tasks = tasks.map(task =>
-        task.id === editingTaskId ? { ...task, text: newText } : task
-    );
-    
-    saveTasks();
+    taskStore.update(editingTaskId, newText);
     renderTasks();
     closeEditModal();
     showToast('Task updated successfully!');
@@ -204,20 +188,9 @@ filterButtons.forEach(btn => {
     });
 });
 
-function filterTasks() {
-    switch(currentFilter) {
-        case 'active':
-            return tasks.filter(task => !task.completed);
-        case 'completed':
-            return tasks.filter(task => task.completed);
-        default:
-            return tasks;
-    }
-}
-
 // ===== CLEAR TASKS =====
 clearCompletedBtn.addEventListener('click', () => {
-    const completedCount = tasks.filter(t => t.completed).length;
+    const completedCount = taskStore.getStats().completed;
     
     if (completedCount === 0) {
         showToast('No completed tasks to clear', 'error');
@@ -226,23 +199,21 @@ clearCompletedBtn.addEventListener('click', () => {
     
     if (!confirm(`Delete ${completedCount} completed task(s)?`)) return;
     
-    tasks = tasks.filter(task => !task.completed);
-    saveTasks();
+    taskStore.clearCompleted();
     renderTasks();
     updateStats();
     showToast(`${completedCount} task(s) cleared`);
 });
 
 clearAllBtn.addEventListener('click', () => {
-    if (tasks.length === 0) {
+    if (taskStore.getStats().total === 0) {
         showToast('No tasks to clear', 'error');
         return;
     }
     
     if (!confirm('Delete ALL tasks? This cannot be undone!')) return;
     
-    tasks = [];
-    saveTasks();
+    taskStore.clearAll();
     renderTasks();
     updateStats();
     showToast('All tasks cleared', 'error');
@@ -250,9 +221,7 @@ clearAllBtn.addEventListener('click', () => {
 
 // ===== UPDATE STATS =====
 function updateStats() {
-    const total = tasks.length;
-    const active = tasks.filter(t => !t.completed).length;
-    const completed = tasks.filter(t => t.completed).length;
+    const { total, active, completed } = taskStore.getStats();
     
     animateNumber(totalTasksEl, total);
     animateNumber(activeTasksEl, active);
@@ -293,11 +262,6 @@ function showToast(message, type = 'success') {
     setTimeout(() => {
         toast.classList.remove('show');
     }, 3000);
-}
-
-// ===== LOCAL STORAGE =====
-function saveTasks() {
-    localStorage.setItem('tasks', JSON.stringify(tasks));
 }
 
 // ===== UTILITY FUNCTIONS =====
